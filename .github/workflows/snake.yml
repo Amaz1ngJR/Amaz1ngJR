@@ -14,6 +14,11 @@ on:
 permissions:
   contents: write
 
+# snake 会在 push 到 main 时触发，和定时任务可能重叠，串行化避免同时写 output 分支
+concurrency:
+  group: snake-write-output
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-latest

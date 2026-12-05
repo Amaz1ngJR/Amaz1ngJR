@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# 同一时间只让一个 metrics 运行写 main，避免两次运行互相推掉对方
+concurrency:
+  group: metrics-write-main
+  cancel-in-progress: false
+
 jobs:
   metrics:
     runs-on: ubuntu-latest
@@ -33,10 +38,23 @@ jobs:
           git add metrics/streak.svg
           if git diff --cached --quiet; then
             echo "streak 卡片无变化，跳过提交"
-          else
-            git commit -m "chore: 更新 streak 卡片"
-            git push
+            exit 0
           fi
+          git commit -m "chore: 更新 streak 卡片"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "推送成功"
+              exit 0
+            fi
+            echo "第 $attempt 次推送被拒，改为在最新远端 tip 上重新提交"
+            git fetch origin main
+            git reset --mixed origin/main
+            git add metrics/streak.svg
+            git commit -m "chore: 更新 streak 卡片"
+            sleep $((attempt * 3))
+          done
+          echo "重试 3 次后仍无法推送" >&2
+          exit 1
 
       - name: Generate top languages card
         uses: stats-organization/github-readme-stats-action@v2
@@ -56,10 +74,23 @@ jobs:
           git add metrics/top-langs.svg
           if git diff --cached --quiet; then
             echo "top-langs 卡片无变化，跳过提交"
-          else
-            git commit -m "chore: 更新 top-langs 卡片"
-            git push
+            exit 0
           fi
+          git commit -m "chore: 更新 top-langs 卡片"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "推送成功"
+              exit 0
+            fi
+            echo "第 $attempt 次推送被拒，改为在最新远端 tip 上重新提交"
+            git fetch origin main
+            git reset --mixed origin/main
+            git add metrics/top-langs.svg
+            git commit -m "chore: 更新 top-langs 卡片"
+            sleep $((attempt * 3))
+          done
+          echo "重试 3 次后仍无法推送" >&2
+          exit 1
 
       - name: Generate activity card
         uses: lowlighter/metrics@v3.34
